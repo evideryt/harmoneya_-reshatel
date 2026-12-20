@@ -82,30 +82,30 @@ CHORD_TABLE = {
     'T53_inc': _c([1,3],   1, 'T', MN, 1, 'T53*', 'T', 60, 'triple_root', is_incomplete=True),
     'K64':     _c([1,3,5], 5, 'K', MN, 1, 'K64', 'K', 40, 'bass'),
 
-    'S53': _c([4,6,1], 4, 'S', MN, 1, 'S53', 'S', 10),
-    'S6':  _c([4,6,1], 6, 'S', MN, 1, 'S6', 'S', 30, 'root_or_fifth', forbid_double=(6,)),
+    'S53': _c([4,6,1], 4, 'S', MN, 1, 'S53', 'S', 8),
+    'S6':  _c([4,6,1], 6, 'S', MN, 1, 'S6', 'S', 22, 'root_or_fifth', forbid_double=(6,)),
     'S64': _c([4,6,1], 1, 'S', MN, 1, 'S64', 'S64', 85, 'bass'),
 
     'D53':    _c([5,7,2],   5, 'D', MN, 1, 'D53', 'D', 10, leading=7, forbid_double=(7,)),
     'D6':     _c([5,7,2],   7, 'D', MN, 1, 'D6', 'D', 30, 'root_or_fifth', leading=7, forbid_double=(7,)),
     'D64':    _c([5,7,2],   2, 'D', MN, 1, 'D64', 'D64', 75, 'bass', leading=7, forbid_double=(7,)),
-    'D7':     _c([5,7,2,4], 5, 'D', MN, 1, 'D7', 'D7', 20, seventh=4, leading=7),
+    'D7':     _c([5,7,2,4], 5, 'D', MN, 1, 'D7', 'D7', 18, seventh=4, leading=7),
     'D7_inc': _c([5,7,4],   5, 'D', MN, 1, 'D7*', 'D7', 25, 'double_root', seventh=4, leading=7, forbid_double=(7,4), is_incomplete=True),
     'D65':    _c([5,7,2,4], 7, 'D', MN, 1, 'D65', 'D7', 35, seventh=4, leading=7),
     'D43':    _c([5,7,2,4], 2, 'D', MN, 1, 'D43', 'D7', 40, seventh=4, leading=7),
     'D2':     _c([5,7,2,4], 4, 'D', MN, 1, 'D2', 'D7', 40, seventh=4, leading=7),
 
-    'SII6':   _c([2,4,6], 4, 'S', MN, 1, 'SII6', 'SII', 35, 'bass'),
-    'SII53':  _c([2,4,6], 2, 'S', M,  1, 'SII53', 'SII', 55, 'root_or_third'),
-    'TSVI53': _c([6,1,3], 6, 'T', MN, 1, 'TSVI', 'VI', 50, 'root_or_third'),
-    'TSVI6':  _c([6,1,3], 1, 'T', MN, 1, 'TSVI6', 'VI', 80, 'root_or_fifth'),
-    'DVII6':  _c([7,2,4], 2, 'D', MN, 1, 'VII6', 'DVII', 65, 'bass_or_fifth', leading=7, forbid_double=(7,)),
+    'SII6':   _c([2,4,6], 4, 'S', MN, 1, 'SII6', 'SII', 22, 'bass'),
+    'SII53':  _c([2,4,6], 2, 'S', M,  1, 'SII53', 'SII', 32, 'root_or_third'),
+    'TSVI53': _c([6,1,3], 6, 'T', MN, 1, 'TSVI', 'VI', 32, 'root_or_third'),
+    'TSVI6':  _c([6,1,3], 1, 'T', MN, 1, 'TSVI6', 'VI', 65, 'root_or_fifth'),
+    'DVII6':  _c([7,2,4], 2, 'D', MN, 1, 'VII6', 'DVII', 60, 'bass_or_fifth', leading=7, forbid_double=(7,)),
 
     # Уровень 2: 3 курс
-    'SII7':  _c([2,4,6,1], 2, 'S', MN, 2, 'SII7',  'SII7', 55, seventh=1),
-    'SII65': _c([2,4,6,1], 4, 'S', MN, 2, 'SII65', 'SII7', 40, seventh=1),
-    'SII43': _c([2,4,6,1], 6, 'S', MN, 2, 'SII43', 'SII7', 65, seventh=1),
-    'SII2':  _c([2,4,6,1], 1, 'S', MN, 2, 'SII2',  'SII7', 75, seventh=1),
+    'SII7':  _c([2,4,6,1], 2, 'S', MN, 2, 'SII7',  'SII7', 38, seventh=1),
+    'SII65': _c([2,4,6,1], 4, 'S', MN, 2, 'SII65', 'SII7', 28, seventh=1),
+    'SII43': _c([2,4,6,1], 6, 'S', MN, 2, 'SII43', 'SII7', 50, seventh=1),
+    'SII2':  _c([2,4,6,1], 1, 'S', MN, 2, 'SII2',  'SII7', 60, seventh=1),
 
     'DVII7':       _c([7,2,4,6],    7,    'D', MN, 2, 'DVII7',   'DVII7', 65,  seventh=6, leading=7),
     'DVII65':      _c([7,2,4,6],    2,    'D', MN, 2, 'DVII65',  'DVII7', 75,  seventh=6, leading=7),
@@ -141,48 +141,48 @@ CHORD_TABLE = {
     'sII43_harm': _c([2,4,'b6',1], 'b6', 'S', M, 2, 'sII43(г)', 'SII7', 130, seventh=1),
 
     # Уровень 3: 4 курс (DD, DDVII, +6, N6, альтерированные D7)
-    'DD53':        _c([2,'#4',6],      2,    'DD', M, 3, 'DD53',    'DD', 135, leading='#4', forbid_double=('#4',)),
-    'DD6':         _c([2,'#4',6],      '#4', 'DD', M, 3, 'DD6',     'DD', 140, 'root_or_fifth', leading='#4', forbid_double=('#4',)),
-    'DD7':         _c([2,'#4',6,1],    2,    'DD', M, 3, 'DD7',     'DD', 125, seventh=1, leading='#4'),
-    'DD65':        _c([2,'#4',6,1],    '#4', 'DD', M, 3, 'DD65',    'DD', 130, seventh=1, leading='#4'),
-    'DD43':        _c([2,'#4',6,1],    6,    'DD', M, 3, 'DD43',    'DD', 135, seventh=1, leading='#4'),
-    'DD2':         _c([2,'#4',6,1],    1,    'DD', M, 3, 'DD2',     'DD', 140, seventh=1, leading='#4'),
-    'DDVII7':      _c(['#4',6,1,3],    '#4', 'DD', M, 3, 'DDVII7',  'DD', 145, seventh=3, leading='#4'),
-    'DDVII7_harm': _c(['#4',6,1,'b3'], '#4', 'DD', M, 3, 'DDVII7г', 'DD', 145, seventh='b3', leading='#4'),
-    'DDVII65_harm':_c(['#4',6,1,'b3'], 6,    'DD', M, 3, 'DDVII65', 'DD', 150, seventh='b3', leading='#4'),
-    'DDVII43_harm':_c(['#4',6,1,'b3'], 1,    'DD', M, 3, 'DDVII43', 'DD', 155, seventh='b3', leading='#4'),
-    'DDVII2_harm': _c(['#4',6,1,'b3'], 'b3', 'DD', M, 3, 'DDVII2',  'DD', 160, seventh='b3', leading='#4'),
+    'DD53':        _c([2,'#4',6],      2,    'DD', M, 3, 'DD53',    'DD', 95,  leading='#4', forbid_double=('#4',)),
+    'DD6':         _c([2,'#4',6],      '#4', 'DD', M, 3, 'DD6',     'DD', 100, 'root_or_fifth', leading='#4', forbid_double=('#4',)),
+    'DD7':         _c([2,'#4',6,1],    2,    'DD', M, 3, 'DD7',     'DD', 88,  seventh=1, leading='#4'),
+    'DD65':        _c([2,'#4',6,1],    '#4', 'DD', M, 3, 'DD65',    'DD', 92,  seventh=1, leading='#4'),
+    'DD43':        _c([2,'#4',6,1],    6,    'DD', M, 3, 'DD43',    'DD', 98,  seventh=1, leading='#4'),
+    'DD2':         _c([2,'#4',6,1],    1,    'DD', M, 3, 'DD2',     'DD', 102, seventh=1, leading='#4'),
+    'DDVII7':      _c(['#4',6,1,3],    '#4', 'DD', M, 3, 'DDVII7',  'DD', 105, seventh=3, leading='#4'),
+    'DDVII7_harm': _c(['#4',6,1,'b3'], '#4', 'DD', M, 3, 'DDVII7г', 'DD', 105, seventh='b3', leading='#4'),
+    'DDVII65_harm':_c(['#4',6,1,'b3'], 6,    'DD', M, 3, 'DDVII65', 'DD', 110, seventh='b3', leading='#4'),
+    'DDVII43_harm':_c(['#4',6,1,'b3'], 1,    'DD', M, 3, 'DDVII43', 'DD', 115, seventh='b3', leading='#4'),
+    'DDVII2_harm': _c(['#4',6,1,'b3'], 'b3', 'DD', M, 3, 'DDVII2',  'DD', 120, seventh='b3', leading='#4'),
 
-    'DD53_min':    _c([2,'#4','#6'],   2,    'DD', N, 3, 'DD53',   'DD', 135, leading='#4', forbid_double=('#4','#6')),
-    'DD6_min':     _c([2,'#4','#6'],   '#4', 'DD', N, 3, 'DD6',    'DD', 140, 'root_or_fifth', leading='#4', forbid_double=('#4','#6')),
-    'DD7_min':     _c([2,'#4','#6',1], 2,    'DD', N, 3, 'DD7',    'DD', 125, seventh=1, leading='#4'),
-    'DD65_min':    _c([2,'#4','#6',1], '#4', 'DD', N, 3, 'DD65',   'DD', 130, seventh=1, leading='#4'),
-    'DD43_min':    _c([2,'#4','#6',1], '#6', 'DD', N, 3, 'DD43',   'DD', 135, seventh=1, leading='#4'),
-    'DD2_min':     _c([2,'#4','#6',1], 1,    'DD', N, 3, 'DD2',    'DD', 140, seventh=1, leading='#4'),
-    'DDVII7_min':  _c(['#4','#6',1,3], '#4', 'DD', N, 3, 'DDVII7', 'DD', 140, seventh=3, leading='#4'),
-    'DDVII65_min': _c(['#4','#6',1,3], '#6', 'DD', N, 3, 'DDVII65','DD', 145, seventh=3, leading='#4'),
-    'DDVII43_min': _c(['#4','#6',1,3], 1,    'DD', N, 3, 'DDVII43','DD', 150, seventh=3, leading='#4'),
-    'DDVII2_min':  _c(['#4','#6',1,3], 3,    'DD', N, 3, 'DDVII2', 'DD', 155, seventh=3, leading='#4'),
+    'DD53_min':    _c([2,'#4','#6'],   2,    'DD', N, 3, 'DD53',   'DD', 95,  leading='#4', forbid_double=('#4','#6')),
+    'DD6_min':     _c([2,'#4','#6'],   '#4', 'DD', N, 3, 'DD6',    'DD', 100, 'root_or_fifth', leading='#4', forbid_double=('#4','#6')),
+    'DD7_min':     _c([2,'#4','#6',1], 2,    'DD', N, 3, 'DD7',    'DD', 88,  seventh=1, leading='#4'),
+    'DD65_min':    _c([2,'#4','#6',1], '#4', 'DD', N, 3, 'DD65',   'DD', 92,  seventh=1, leading='#4'),
+    'DD43_min':    _c([2,'#4','#6',1], '#6', 'DD', N, 3, 'DD43',   'DD', 98,  seventh=1, leading='#4'),
+    'DD2_min':     _c([2,'#4','#6',1], 1,    'DD', N, 3, 'DD2',    'DD', 102, seventh=1, leading='#4'),
+    'DDVII7_min':  _c(['#4','#6',1,3], '#4', 'DD', N, 3, 'DDVII7', 'DD', 102, seventh=3, leading='#4'),
+    'DDVII65_min': _c(['#4','#6',1,3], '#6', 'DD', N, 3, 'DDVII65','DD', 108, seventh=3, leading='#4'),
+    'DDVII43_min': _c(['#4','#6',1,3], 1,    'DD', N, 3, 'DDVII43','DD', 112, seventh=3, leading='#4'),
+    'DDVII2_min':  _c(['#4','#6',1,3], 3,    'DD', N, 3, 'DDVII2', 'DD', 118, seventh=3, leading='#4'),
 
-    'DD7b5_maj': _c([2,'#4','b6',1],   2,    'DD', M, 3, 'DD7b5', 'DD', 155, seventh=1, leading='#4'),
-    'DD7b5_min': _c([2,'#4',6,1],      2,    'DD', N, 3, 'DD7b5', 'DD', 150, seventh=1, leading='#4'),
-    'It+6_maj':  _c(['b6',1,'#4'],     'b6', 'DD', M, 3, 'It+6',  'DD', 160, 'tonic', leading='#4', forbid_double=('b6','#4')),
-    'It+6_min':  _c([6,1,'#4'],        6,    'DD', N, 3, 'It+6',  'DD', 155, 'tonic', leading='#4', forbid_double=(6,'#4')),
-    'Fr+6_maj':  _c(['b6',1,2,'#4'],   'b6', 'DD', M, 3, 'Fr+6',  'DD', 160, seventh=1, leading='#4'),
-    'Fr+6_min':  _c([6,1,2,'#4'],      6,    'DD', N, 3, 'Fr+6',  'DD', 155, seventh=1, leading='#4'),
-    'Ger+6_maj': _c(['b6',1,'b3','#4'],'b6', 'DD', M, 3, 'Ger+6', 'DD', 160, leading='#4'),
-    'Ger+6_min': _c([6,1,3,'#4'],      6,    'DD', N, 3, 'Ger+6', 'DD', 155, leading='#4'),
+    'DD7b5_maj': _c([2,'#4','b6',1],   2,    'DD', M, 3, 'DD7b5', 'DD', 115, seventh=1, leading='#4'),
+    'DD7b5_min': _c([2,'#4',6,1],      2,    'DD', N, 3, 'DD7b5', 'DD', 112, seventh=1, leading='#4'),
+    'It+6_maj':  _c(['b6',1,'#4'],     'b6', 'DD', M, 3, 'It+6',  'DD', 120, 'tonic', leading='#4', forbid_double=('b6','#4')),
+    'It+6_min':  _c([6,1,'#4'],        6,    'DD', N, 3, 'It+6',  'DD', 115, 'tonic', leading='#4', forbid_double=(6,'#4')),
+    'Fr+6_maj':  _c(['b6',1,2,'#4'],   'b6', 'DD', M, 3, 'Fr+6',  'DD', 120, seventh=1, leading='#4'),
+    'Fr+6_min':  _c([6,1,2,'#4'],      6,    'DD', N, 3, 'Fr+6',  'DD', 115, seventh=1, leading='#4'),
+    'Ger+6_maj': _c(['b6',1,'b3','#4'],'b6', 'DD', M, 3, 'Ger+6', 'DD', 120, leading='#4'),
+    'Ger+6_min': _c([6,1,3,'#4'],      6,    'DD', N, 3, 'Ger+6', 'DD', 115, leading='#4'),
 
-    'N6_maj':  _c(['b2',4,'b6'], 4,    'S', M, 3, 'N6',  'N', 155, 'bass', forbid_double=('b2','b6')),
-    'N6_min':  _c(['b2',4,6],    4,    'S', N, 3, 'N6',  'N', 145, 'bass', forbid_double=('b2',)),
-    'N53_maj': _c(['b2',4,'b6'], 'b2', 'S', M, 3, 'N53', 'N', 220, forbid_double=('b6',)),
-    'N53_min': _c(['b2',4,6],    'b2', 'S', N, 3, 'N53', 'N', 210),
+    'N6_maj':  _c(['b2',4,'b6'], 4,    'S', M, 3, 'N6',  'N', 125, 'bass', forbid_double=('b2','b6')),
+    'N6_min':  _c(['b2',4,6],    4,    'S', N, 3, 'N6',  'N', 115, 'bass', forbid_double=('b2',)),
+    'N53_maj': _c(['b2',4,'b6'], 'b2', 'S', M, 3, 'N53', 'N', 195, forbid_double=('b6',)),
+    'N53_min': _c(['b2',4,6],    'b2', 'S', N, 3, 'N53', 'N', 185),
 
-    'D7#5_maj': _c([5,7,'#2',4], 5, 'D', M,  3, 'D7#5', 'D7', 165, seventh=4, leading=7),
-    'D7b5':     _c([5,7,'b2',4], 5, 'D', MN, 3, 'D7b5', 'D7', 165, seventh=4, leading=7),
+    'D7#5_maj': _c([5,7,'#2',4], 5, 'D', M,  3, 'D7#5', 'D7', 135, seventh=4, leading=7),
+    'D7b5':     _c([5,7,'b2',4], 5, 'D', MN, 3, 'D7b5', 'D7', 135, seventh=4, leading=7),
 }
 
-def _add_sec_dom(suffix, target, modes, disp_tgt, grp, deg4, triad=False, vii7=None, cost=130):
+def _add_sec_dom(suffix, target, modes, disp_tgt, grp, deg4, triad=False, vii7=None, cost=95):
     r, l, f, s = deg4
     if triad:
         CHORD_TABLE[f'D53->{suffix}'] = _c([r,l,f], r, 'SEC_D', modes, 2, f'D→{disp_tgt}', grp, cost+5, target=target, leading=l, forbid_double=(l,))
@@ -190,13 +190,13 @@ def _add_sec_dom(suffix, target, modes, disp_tgt, grp, deg4, triad=False, vii7=N
     for fig, bass, dc in (('D7', r, 0), ('D65', l, 5), ('D43', f, 10), ('D2', s, 10)):
         CHORD_TABLE[f'{fig}->{suffix}'] = _c(deg4, bass, 'SEC_D', modes, 2, f'{fig}→{disp_tgt}', grp, cost+dc, target=target, seventh=s, leading=l)
     if vii7:
-        CHORD_TABLE[f'DVII7->{suffix}'] = _c(vii7, vii7[0], 'SEC_D', modes, 2, f'VII7→{disp_tgt}', grp, cost+25, target=target, seventh=vii7[3], leading=l)
+        CHORD_TABLE[f'DVII7->{suffix}'] = _c(vii7, vii7[0], 'SEC_D', modes, 2, f'VII7→{disp_tgt}', grp, cost+20, target=target, seventh=vii7[3], leading=l)
 
-_add_sec_dom('S_maj',   'S',       M, 'S',   'SEC_S',   [1,3,5,'b7'],      False, [3,5,'b7','b2'],   130)
-_add_sec_dom('S_min',   'S',       N, 's',   'SEC_S',   [1,'#3',5,'b7'],   True,  ['#3',5,'b7','b2'],130)
-_add_sec_dom('II',      'SII',     M, 'II',  'SEC_II',  [6,'#1',3,5],      True,  ['#1',3,5,'b7'],   135)
-_add_sec_dom('VI_maj',  'VI',      M, 'VI',  'SEC_VI',  [3,'#5',7,2],      True,  ['#5',7,2,4],      135)
-_add_sec_dom('VI_min',  'VI',      N, 'VI',  'SEC_VI',  [3,5,'b7','b2'],   False, None,              140)
-_add_sec_dom('III_maj', 'III',     M, 'III', 'SEC_III', [7,'#2','#4',6],   False, ['#2','#4',6,1],   150)
-_add_sec_dom('III_min', 'III',     N, 'III', 'SEC_III', ['b7',2,4,6],      False, None,              130)
-_add_sec_dom('VII_min', 'VII_nat', N, 'VII', 'SEC_VII', [4,'#6',1,3],      False, None,              145)
+_add_sec_dom('S_maj',   'S',       M, 'S',   'SEC_S',   [1,3,5,'b7'],      False, [3,5,'b7','b2'],   95)
+_add_sec_dom('S_min',   'S',       N, 's',   'SEC_S',   [1,'#3',5,'b7'],   True,  ['#3',5,'b7','b2'],95)
+_add_sec_dom('II',      'SII',     M, 'II',  'SEC_II',  [6,'#1',3,5],      True,  ['#1',3,5,'b7'],   95)
+_add_sec_dom('VI_maj',  'VI',      M, 'VI',  'SEC_VI',  [3,'#5',7,2],      True,  ['#5',7,2,4],      98)
+_add_sec_dom('VI_min',  'VI',      N, 'VI',  'SEC_VI',  [3,5,'b7','b2'],   False, None,              102)
+_add_sec_dom('III_maj', 'III',     M, 'III', 'SEC_III', [7,'#2','#4',6],   False, ['#2','#4',6,1],   115)
+_add_sec_dom('III_min', 'III',     N, 'III', 'SEC_III', ['b7',2,4,6],      False, None,              95)
+_add_sec_dom('VII_min', 'VII_nat', N, 'VII', 'SEC_VII', [4,'#6',1,3],      False, None,              105)

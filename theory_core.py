@@ -164,10 +164,13 @@ def _build_voicings(chord_name, fixed_note, key_root, mode, fifths, is_bass=Fals
                     else: spacing = 'mixed'
 
                     uc = base_cost + dbl_cost + ninth_cost
-                    if tb > 19: uc += (tb - 19) * 35
+                    if tb > 15: uc += (tb - 15) * 14
+                    if tb > 19: uc += (tb - 19) * 28
                     if sa == 0 or at == 0: uc += 60
                     if tb == 0: uc += 45
                     if spacing == 'mixed': uc += 35
+                    if (not is_bass) and b < 45:
+                        uc += (45 - b) * 14
 
                     for vn, pv in (('S', s), ('A', a), ('T', t), ('B', b)):
                         if (vn == 'S' and not is_bass) or (vn == 'B' and is_bass): continue

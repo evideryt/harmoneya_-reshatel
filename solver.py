@@ -195,14 +195,14 @@ def _generate_chord_layer(item, cand_keys, task_type, max_level):
             opts.extend(vs)
 
     # Ограничиваем размер слоя при нескольких тональностях с сохранением разнообразия
-    if len(opts) > 420:
+    if len(opts) > 520:
         by_kg = {}
         for v in opts:
             by_kg.setdefault((v['key_root'], v['key_mode'], v['group']), []).append(v)
         pruned = []
         for lst in by_kg.values():
             lst.sort(key=lambda x: x['unary_cost'])
-            pruned.extend(lst[:16])
+            pruned.extend(lst[:18])
         opts = pruned
     return opts
 
@@ -231,11 +231,12 @@ def _get_anchor_and_prev_anchor(history, step_i, prev_state_idx):
         cur_s = prev_s
     return p_node, anchor, pp_node
 
-def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nct=True, beam_width=90):
+def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nct=True, beam_width=120):
     if not timeline_data:
         raise ValueError("Пустая последовательность нот!")
 
     n = len(timeline_data)
+    has_meter = any(it.get('is_strong') for it in timeline_data[1:])
     cand_keys_per_step = tonal.get_candidate_keys(timeline_data, max_level=max_level, auto_mod=auto_mod)
     start_key = (timeline_data[0]['root'], timeline_data[0]['mode'])
 
@@ -305,7 +306,8 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
                     if p_node['pitches'][fv] != c_node['pitches'][fv]:
                         continue
                     tc = p_cost + rules.calculate_cost(
-                        anchor, c_node['base_voicing'], pp_node, task_type, max_level, False, auto_mod
+                        anchor, c_node['base_voicing'], pp_node, task_type, max_level, False, auto_mod,
+                        has_meter=has_meter, steps_to_end=n - 1 - i
                     ) + 45
                     # Перекрещивание с реальной задержанной нотой
                     cp, pp_ = c_node['pitches'], p_node['pitches']
@@ -317,15 +319,16 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
 
                 # Обычный переход (от реального аккорда или после проходящего/вспомогательного)
                 tc = p_cost + rules.calculate_cost(
-                    anchor, c_node, pp_node, task_type, max_level, is_last, auto_mod
+                    anchor, c_node, pp_node, task_type, max_level, is_last, auto_mod,
+                    has_meter=has_meter, steps_to_end=n - 1 - i
                 )
                 if p_nct is not None:
                     tc += rules.check_nct_exit(p_node, c_node, task_type)
-                    # После проходящей между перемещениями одной гармонии снимаем штраф за синкопу, если доля слабая
+                    # После проходящей между перемещениями одной гармонии даём лёгкий бонус на слабой доле
                     if (p_nct == 'passing' and not c_node.get('is_strong') and
                         anchor['key_root'] == c_node['key_root'] and anchor['key_mode'] == c_node['key_mode'] and
                         anchor['group'] == c_node['group'] and anchor['pitches'] != c_node['pitches']):
-                        tc -= 80
+                        tc -= 20
                 best_for_curr.append((tc, c_node, ps_idx))
 
             if best_for_curr:
@@ -418,7 +421,7 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
 
         is_mod = (pv['key_root'] != cr['key_root'] or pv['key_mode'] != cr['key_mode'])
         mod = f" [МОДУЛЯЦИЯ → {cr['key_label']}]" if is_mod else ""
-        rep, pen = rules.analyze_transition(pv, cr, pp, task_type, max_level)
+        rep, pen = rules.analyze_transition(pv, cr, pp, task_type, max_level, has_meter=has_meter)
 
         # Проверяем выход из промежуточного НАЗ (если был между i1 и i2)
         if i2 - i1 > 1:

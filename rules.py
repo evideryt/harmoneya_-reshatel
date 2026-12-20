@@ -83,6 +83,8 @@ def calculate_start_cost(node):
     else: c += 1800
     return c
 
+ROOT_DOMINANTS = {'D53', 'D7', 'D7_inc', 'D9', 'D9_harm', 'D53_6', 'D7_6', 'D7b5', 'D7#5_maj'}
+
 def calculate_end_cost(node, prev_node=None, start_key=None):
     name, func = node['chord_name'], node['func']
     if name == 'T53':
@@ -94,7 +96,9 @@ def calculate_end_cost(node, prev_node=None, start_key=None):
     elif name == 'D53': c = 2800
     else: c = 6000
     if prev_node is not None and name in ('T53', 'T53_inc'):
-        if prev_node['func'] == 'D': c -= 350
+        pn = prev_node['chord_name']
+        if pn in ROOT_DOMINANTS: c -= 540
+        elif prev_node['func'] == 'D': c += 380  # финальный каданс должен идти через основную D, а не D65/D43
         elif prev_node['func'] == 'S': c -= 120
     if start_key is not None and (node['key_root'], node['key_mode']) == start_key:
         c -= 120
@@ -133,7 +137,7 @@ def check_nct_exit(nct_node, curr_node, task_type='melody'):
             pen += 2200
     return pen
 
-def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3, is_last_step=False, auto_mod=False):
+def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3, is_last_step=False, auto_mod=False, has_meter=True, steps_to_end=99):
     cost = curr_node['unary_cost']
     prev, curr = prev_node['pitches'], curr_node['pitches']
     prev_pcs, curr_pcs = prev_node['pcs'], curr_node['pcs']
@@ -200,6 +204,8 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
             if leap in (0, 1, 2, 3, 4, 5, 7, 12):
                 if leap == 0 and pn != cn and cn not in ('S64','s64_harm','T64','D53','D7','D7_inc','D9'):
                     cost += 40
+                elif leap == 12:
+                    cost += 95
             elif leap in (8, 9): cost += 220
             else: cost += 500
         else:
@@ -257,12 +263,41 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
                 elif pg == 'N' and cf in ('D', 'K') and dd in (2, 3): cost -= 30
                 else: cost += 2800
 
-    # 7. Гармоническая синкопа / перемещение
+    # 6б. Разрешение доминанты с секстой D(6) / D7(6): секста (S) идёт на терцию вниз в T или на секунду вниз в D
+    if same_key and pn in ('D53_6', 'D7_6'):
+        ds = curr[0] - prev[0]
+        ok_d6 = (
+            (cf == 'T' and ds in (-3, -4))
+            or (cf == 'D' and ds in (-1, -2))
+            or (cn in ('D53_6', 'D7_6') and ds == 0)
+        )
+        if not ok_d6:
+            cost += 5500
+
+    # 7. Гармоническая синкопа / перемещение и защита от «залипания» на одной функции
     c_str, p_str = curr_node.get('is_strong', False), prev_node.get('is_strong', False)
+    pp_same_key = (
+        prev_prev_node is not None and same_key
+        and prev_prev_node['key_root'] == prev_node['key_root']
+        and prev_prev_node['key_mode'] == prev_node['key_mode']
+    )
     if same_harmony:
-        if c_str and not p_str: cost += 4800
-        elif prev != curr: cost -= 140
-        else: cost += 120
+        if has_meter and c_str and not p_str:
+            cost += 4800
+        elif prev != curr:
+            if pp_same_key and prev_prev_node['group'] == pg:
+                cost += 180
+            elif pf == 'SEC_D':
+                cost -= 65
+            else:
+                cost -= 25
+        else:
+            cost += 160
+    elif pp_same_key:
+        if prev_prev_node['group'] == pg == cg:
+            cost += 220
+        elif prev_prev_node['func'] == pf == cf and cf in ('T', 'D'):
+            cost += 75 if (cf == 'D' and steps_to_end <= 2) else 170
 
     # 8. Функциональный синтаксис и модуляции
     if same_key:
@@ -270,26 +305,31 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
             cost += (-80 if (pg == 'd_nat' and cn in ('S6', 'S53')) else 4500)
 
         if cn == 'K64':
-            if not c_str: cost += 5500
-            if pf in ('S', 'DD'): cost -= 280
-            elif pf == 'T': cost += 50
+            if has_meter and not c_str:
+                cost += 5500
+            elif not has_meter:
+                cost += (-160 if 2 <= steps_to_end <= 4 else 220)
+            if pf in ('S', 'DD'): cost -= 290
+            elif pf == 'T': cost += 40
             elif pf in ('D', 'K', 'SEC_D'): cost += 5500
         if pn == 'K64':
             if cf == 'D': cost += (-420 if curr_pcs[3] == prev_pcs[3] else 120)
             else: cost += 7500
 
         if pf == 'DD':
-            if cf in ('K', 'D'): cost -= 240
-            elif cf == 'DD': cost += 40
+            if cf in ('K', 'D'): cost -= 280
+            elif cf == 'DD': cost -= 20
             elif cf == 'SEC_D' and max_level >= 3: cost += 650
             else: cost += 6500
 
         if pf == 'SEC_D':
             tgt = prev_node.get('target')
-            if cn in constants.TARGET_CHORD_GROUPS.get(tgt, ()): cost -= 280
-            elif cf == 'SEC_D' and curr_node.get('target') == tgt: cost += 40
-            elif cn in constants.DECEPTIVE_TARGET_GROUPS.get(tgt, ()): cost += 350
-            elif cf in ('DD', 'D', 'SEC_D') and max_level >= 3 and curr_node['seventh_voice'] is not None: cost += 450
+            if cn in constants.TARGET_CHORD_GROUPS.get(tgt, ()):
+                cost -= (250 if max_level >= 3 else 230)
+            elif cf == 'SEC_D' and curr_node.get('target') == tgt:
+                pass
+            elif cn in constants.DECEPTIVE_TARGET_GROUPS.get(tgt, ()): cost += 320
+            elif cf in ('DD', 'D', 'SEC_D') and max_level >= 3 and curr_node['seventh_voice'] is not None: cost += 420
             else: cost += 6800
 
         if cn == 'T53_inc' and pn not in ('D7', 'D7_6', 'D7b5', 'D7#5_maj'): cost += 4200
@@ -327,9 +367,11 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         elif pn in ('S64', 's64_harm'):
             cost += (-280 if (cn == 'T53' and m3 == 0) else 4200)
 
-        if pf == 'T' and cf == 'S': cost -= 40
-        elif pf == 'S' and cf in ('D', 'K', 'DD'): cost -= 60
-        elif pf == 'D' and cf == 'T': cost -= 80
+        if pf == 'T' and cf == 'S': cost -= 85
+        elif pg == 'T' and cg == 'VI': cost -= 45
+        elif pg == 'VI' and cf == 'S': cost -= 90
+        elif pf == 'S' and cf in ('D', 'K', 'DD'): cost -= 110
+        elif pf == 'D' and cf == 'T': cost -= 90
     else:
         # Смена тональности
         if auto_mod and not curr_node.get('manual_key_change'):
@@ -383,7 +425,7 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
 
     return cost
 
-def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3):
+def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3, has_meter=True):
     report, penalty = [], 0
     prev, curr = prev_node['pitches'], curr_node['pitches']
     moves = [curr[i] - prev[i] for i in range(4)]
@@ -446,13 +488,18 @@ def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='mel
         if nv is not None and (prev[nv] - curr[nv]) not in (1, 2):
             report.append(f"❌ Неразрешённая нона ({VOICE_NAMES[nv]})"); penalty += 5000
 
-    if same_harmony and curr_node.get('is_strong') and not prev_node.get('is_strong'):
+    if same_key and pn in ('D53_6', 'D7_6'):
+        ds = curr[0] - prev[0]
+        if not ((cf == 'T' and ds in (-3, -4)) or (cf == 'D' and ds in (-1, -2)) or (cn in ('D53_6', 'D7_6') and ds == 0)):
+            report.append("❌ Неверное разрешение сексты в D(6)"); penalty += 5500
+
+    if has_meter and same_harmony and curr_node.get('is_strong') and not prev_node.get('is_strong'):
         report.append("⚠️ Гармоническая синкопа через такт"); penalty += 4800
 
     if same_key:
         if pf == 'D' and cf == 'S' and prev_node['group'] != 'd_nat':
             report.append("❌ Запрещённый оборот D → S"); penalty += 4500
-        if cn == 'K64' and not curr_node.get('is_strong'):
+        if has_meter and cn == 'K64' and not curr_node.get('is_strong'):
             report.append("❌ K64 на слабой доле"); penalty += 5500
         if pn == 'K64' and cf != 'D':
             report.append("❌ K64 не разрешён в D"); penalty += 7500
