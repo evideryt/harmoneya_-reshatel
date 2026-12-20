@@ -128,8 +128,10 @@ def parse_quick_input(text):
     notes_str = notes_str.strip()
     if not head or not notes_str:
         return None
-    # Не путать с длительностью вроде 'c1:8 d1:8' (там слева одна нота с цифрой октавы)
+    # Не путать с длительностью вроде 'c1:8 d1:8' или 'миб:0.5 ре:0.5'
     if re.fullmatch(r'[~+]?[A-Za-zА-Яа-яЁё#]+-?\d+', head):
+        return None
+    if re.match(r'^(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:\s|\||$)', notes_str):
         return None
 
     tokens = head.split()
@@ -224,23 +226,34 @@ def parse_timeline(text, start_key_info):
         if not raw:
             continue
 
-        # Опциональная длительность через : или / (напр. c1:8, d1/4.)
+        # Опциональная длительность:
+        # ':' — в долях (без суффикса или :1 = четверть, :0.5 = восьмая, :2 = половинная, :3 = пол. с точкой, :4 = целая)
+        # '/' — классическая запись (c1/8, d1/4.)
         dur_eighths = 1.0 if is_passing else 2.0
         dur_explicit = False
-        dm = re.search(r'[:/](16|8\.?|4\.?|2\.?|1\.?)$', raw)
-        if dm:
-            d_str = dm.group(1)
-            if d_str in DUR_MAP:
-                dur_eighths = DUR_MAP[d_str]
-                dur_explicit = True
-                raw = raw[:dm.start()]
+        dm_beat = re.search(r':(\d+(?:[.,]\d+)?|[.,]\d+)$', raw)
+        if dm_beat:
+            beats = float(dm_beat.group(1).replace(',', '.'))
+            if beats <= 0:
+                raise ValueError(f"Длительность должна быть больше 0: '{token}'")
+            dur_eighths = beats * 2.0
+            dur_explicit = True
+            raw = raw[:dm_beat.start()]
+        else:
+            dm_frac = re.search(r'/(16|8\.?|4\.?|2\.?|1\.?)$', raw)
+            if dm_frac:
+                d_str = dm_frac.group(1)
+                if d_str in DUR_MAP:
+                    dur_eighths = DUR_MAP[d_str]
+                    dur_explicit = True
+                    raw = raw[:dm_frac.start()]
 
         m = re.search(r'(-?\d+)$', raw)
         octave_val = int(m.group(1)) if m else 1
         note_orig = raw[:m.start()] if m else raw
         note_low = note_orig.lower()
         if note_low not in constants.NOTE_OFFSETS:
-            raise ValueError(f"Неизвестная нота: '{token}'. Пример: до1, фад1, реб0, сиб1, си1, c1, fis1, d1:8")
+            raise ValueError(f"Неизвестная нота: '{token}'. Пример: до1, фад1, сиб:3, миб:0.5, c1, fis1")
 
         midi_pitch = (octave_val + 4) * 12 + constants.NOTE_OFFSETS[note_low]
         is_strong = (next_bar_start or note_orig[0].isupper()) and not is_passing

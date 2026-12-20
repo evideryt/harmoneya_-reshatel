@@ -146,7 +146,7 @@ HELP_TEXT = (
     "• Латиница тоже работает: <code>Es 3: es1 f1 g1 as1 | b1 es1</code>\n\n"
     "📝 <b>Обозначения:</b>\n"
     "• <code>|</code> — такт (сильная доля), <code>||</code> — цезура, ЗАГЛАВНАЯ — сильная доля\n"
-    "• <code>:8</code> / <code>:4</code> / <code>:2</code> — длительность (необязательно)\n"
+    "• <code>:0.5</code> (восьмая), <code>:2</code> (пол.), <code>:3</code> (пол. с точкой), <code>:4</code> (целая); без числа — четверть\n"
     "• <code>~</code> — ручная проходящая (но бот и сам находит проходящие и задержания!)\n"
     "• <code>(G)</code> — ручная модуляция (но бот и сам находит модуляции и посредники!)\n\n"
     "Или просто напиши тональность (<code>C</code>, <code>d</code>, <code>Es</code>, <code>2b min</code>) для пошагового ввода."
@@ -202,7 +202,7 @@ def callback_handler(call):
         bot.send_message(
             uid,
             "Вводи ноты (рус.: <code>фад1</code>, <code>миб0</code>, <code>сиб1</code>, <code>си1</code>; или лат.: <code>fis1</code>, <code>es0</code>, <code>b</code>, <code>h</code>):\n"
-            "• <code>|</code> — такт, <code>||</code> — цезура, <code>:8</code> — восьмая, <code>~</code> — проходящая, <code>(Соль)</code> — модуляция\n\n"
+            "• <code>|</code> — такт, <code>||</code> — цезура, <code>:0.5</code> / <code>:2</code> / <code>:3</code> — длит. в долях, <code>~</code> — проходящая, <code>(Соль)</code> — модуляция\n\n"
             "Пример:\n<code>до1 | Соль1 соль1 Фа1 ми1 | Ми1 ре1 до1 ре1 | Си0 до1 ре1 фад1 | Соль1</code>",
             parse_mode="HTML",
         )

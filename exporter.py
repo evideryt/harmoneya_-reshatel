@@ -57,7 +57,7 @@ def _is_tied_from_prev(prev_item, curr_item, vname):
                 return True
     return False
 
-def build_midi_bytes(result_path, bpm=80):
+def build_midi_bytes(result_path, bpm=120):
     tpq = 480
     tempo = int(60_000_000 / bpm)
     meta_events = [(0, b'\xFF\x51\x03' + tempo.to_bytes(3, 'big'))]
