@@ -24,6 +24,13 @@ INPUT_NOTE_SPELLING = {
     'a':(5,0), 'ais':(5,1), 'a#':(5,1), 'aisis':(5,2), 'a##':(5,2), 'as':(5,-1), 'ab':(5,-1), 'asas':(5,-2), 'abb':(5,-2),
     'b':(6,-1), 'bb':(6,-1), 'bes':(6,-1), 'heses':(6,-2), 'bbb':(6,-2),
     'h':(6,0), 'his':(6,1), 'h#':(6,1), 'hisis':(6,2), 'h##':(6,2),
+    'до':(0,0), 'дод':(0,1), 'додд':(0,2), 'доб':(0,-1), 'добб':(0,-2),
+    'ре':(1,0), 'ред':(1,1), 'редд':(1,2), 'реб':(1,-1), 'ребб':(1,-2),
+    'ми':(2,0), 'мид':(2,1), 'мидд':(2,2), 'миб':(2,-1), 'мибб':(2,-2),
+    'фа':(3,0), 'фад':(3,1), 'фадд':(3,2), 'фаб':(3,-1), 'фабб':(3,-2),
+    'соль':(4,0), 'сольд':(4,1), 'сольдд':(4,2), 'сольб':(4,-1), 'сольбб':(4,-2),
+    'ля':(5,0), 'ляд':(5,1), 'лядд':(5,2), 'ляб':(5,-1), 'лябб':(5,-2),
+    'си':(6,0), 'сид':(6,1), 'сидд':(6,2), 'сиб':(6,-1), 'сибб':(6,-2),
 }
 
 DUR_MAP = {
@@ -48,6 +55,14 @@ KEY_NAME_ALIASES = {
     'dis':(6,'min'), 'd#':(6,'min'), 'ais':(7,'min'), 'a#':(7,'min'),
     'd':(-1,'min'), 'g':(-2,'min'), 'c':(-3,'min'), 'f':(-4,'min'),
     'b':(-5,'min'), 'bb':(-5,'min'), 'es':(-6,'min'), 'eb':(-6,'min'), 'as':(-7,'min'), 'ab':(-7,'min'),
+    'До':(0,'maj'), 'Соль':(1,'maj'), 'Ре':(2,'maj'), 'Ля':(3,'maj'), 'Ми':(4,'maj'), 'Си':(5,'maj'),
+    'Фад':(6,'maj'), 'Дод':(7,'maj'),
+    'Фа':(-1,'maj'), 'Сиб':(-2,'maj'), 'Миб':(-3,'maj'), 'Ляб':(-4,'maj'),
+    'Реб':(-5,'maj'), 'Сольб':(-6,'maj'), 'Доб':(-7,'maj'),
+    'ля':(0,'min'), 'ми':(1,'min'), 'си':(2,'min'), 'фад':(3,'min'),
+    'дод':(4,'min'), 'сольд':(5,'min'), 'ред':(6,'min'), 'ляд':(7,'min'),
+    'ре':(-1,'min'), 'соль':(-2,'min'), 'до':(-3,'min'), 'фа':(-4,'min'),
+    'сиб':(-5,'min'), 'миб':(-6,'min'), 'ляб':(-7,'min'),
 }
 
 ROOT_TO_FIFTHS_MAJ = {k.lower(): v[0] for k, v in KEY_NAME_ALIASES.items() if v[1] == 'maj'}
@@ -64,7 +79,7 @@ def key_info_from_fifths(fifths, mode):
     return {'fifths': fifths, 'root': root, 'mode': mode, 'prefer_flats': fifths < 0, 'label': label, 'sig_key': sig_key}
 
 def parse_key_spec(text, fallback_mode=None):
-    raw = re.sub(r'-(dur|moll|maj|min)\b', r' \1', text.strip(), flags=re.IGNORECASE)
+    raw = re.sub(r'-(dur|moll|maj|min|мажор|маж|минор|мин)\b', r' \1', text.strip(), flags=re.IGNORECASE)
     parts = raw.split()
     if not parts:
         raise ValueError("Пустая тональность")
@@ -72,9 +87,9 @@ def parse_key_spec(text, fallback_mode=None):
     explicit_mode = None
     if len(parts) >= 2:
         ms = parts[1].lower()
-        if any(k in ms for k in ('min', 'moll')) or parts[1] == 'm':
+        if any(k in ms for k in ('min', 'moll', 'мин')) or parts[1] == 'm':
             explicit_mode = 'min'
-        elif any(k in ms for k in ('maj', 'dur')) or parts[1] == 'M':
+        elif any(k in ms for k in ('maj', 'dur', 'маж')) or parts[1] == 'M':
             explicit_mode = 'maj'
 
     first, fl = parts[0], parts[0].lower()
@@ -96,7 +111,7 @@ def parse_key_spec(text, fallback_mode=None):
         return key_info_from_fifths(ROOT_TO_FIFTHS_MAJ[fl], 'maj'), False
     if fallback_mode == 'min' and fl in ROOT_TO_FIFTHS_MIN:
         return key_info_from_fifths(ROOT_TO_FIFTHS_MIN[fl], 'min'), False
-    raise ValueError(f"Непонятная тональность: '{text}'. Примеры: C, d, Es, fis, 1s maj, 2b min")
+    raise ValueError(f"Непонятная тональность: '{text}'. Примеры: До, ре, Сиб, фад, C, d, Es, 1s maj, 2b min")
 
 def parse_quick_input(text):
     """
@@ -114,7 +129,7 @@ def parse_quick_input(text):
     if not head or not notes_str:
         return None
     # Не путать с длительностью вроде 'c1:8 d1:8' (там слева одна нота с цифрой октавы)
-    if re.fullmatch(r'[~+]?[A-Za-z#]+-?\d+', head):
+    if re.fullmatch(r'[~+]?[A-Za-zА-Яа-яЁё#]+-?\d+', head):
         return None
 
     tokens = head.split()
@@ -225,7 +240,7 @@ def parse_timeline(text, start_key_info):
         note_orig = raw[:m.start()] if m else raw
         note_low = note_orig.lower()
         if note_low not in constants.NOTE_OFFSETS:
-            raise ValueError(f"Неизвестная нота: '{token}'. Пример: c1, fis1, es0, b, h, g#1, d1:8")
+            raise ValueError(f"Неизвестная нота: '{token}'. Пример: до1, фад1, реб0, сиб1, си1, c1, fis1, d1:8")
 
         midi_pitch = (octave_val + 4) * 12 + constants.NOTE_OFFSETS[note_low]
         is_strong = (next_bar_start or note_orig[0].isupper()) and not is_passing

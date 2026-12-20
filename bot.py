@@ -135,9 +135,10 @@ def _send_solution(chat_id, timeline, key_info, task, level, auto_mod=True, auto
 HELP_TEXT = (
     "🎹 <b>Гармонизатор (1–4 курс, экзамен-режим)</b>\n\n"
     "⚡ <b>Быстрый ввод 1 строкой (в любой момент):</b>\n"
-    "• Мелодия: <code>C: c1 | G1 g1 F1 e1 | E1 d1 c1 d1 | H0 c1 d1 fis1 | G1</code>\n"
-    "• Бас: <code>d бас: d0 f0 g0 a0 | d0</code>\n"
-    "• С курсом: <code>Es 3: es1 f1 g1 as1 | b1 es1</code>\n\n"
+    "• Мелодия: <code>До: до1 | Соль1 соль1 Фа1 ми1 | Ми1 ре1 до1 ре1 | Си0 до1 ре1 фад1 | Соль1</code>\n"
+    "• Бас: <code>ре бас: ре0 фа0 соль0 ля0 | ре0</code>\n"
+    "• Русский ввод: <code>до ре ми фа соль ля си</code>, диез <code>д</code> (<code>фад</code>), бемоль <code>б</code> (<code>сиб</code>, <code>сольб</code>)\n"
+    "• Латиница тоже работает: <code>Es 3: es1 f1 g1 as1 | b1 es1</code>\n\n"
     "📝 <b>Обозначения:</b>\n"
     "• <code>|</code> — такт (сильная доля), <code>||</code> — цезура, ЗАГЛАВНАЯ — сильная доля\n"
     "• <code>:8</code> / <code>:4</code> / <code>:2</code> — длительность (необязательно)\n"
@@ -195,9 +196,9 @@ def callback_handler(call):
         st['step'] = WAITING_NOTES
         bot.send_message(
             uid,
-            "Вводи ноты (напр. <code>fis1</code>, <code>es0</code>, <code>b</code>, <code>h</code>):\n"
-            "• <code>|</code> — такт, <code>||</code> — цезура, <code>:8</code> — восьмая, <code>~</code> — проходящая, <code>(G)</code> — модуляция\n\n"
-            "Пример:\n<code>c1 | G1 g1 F1 e1 | E1 d1 c1 d1 | H0 c1 d1 fis1 | G1</code>",
+            "Вводи ноты (рус.: <code>фад1</code>, <code>миб0</code>, <code>сиб1</code>, <code>си1</code>; или лат.: <code>fis1</code>, <code>es0</code>, <code>b</code>, <code>h</code>):\n"
+            "• <code>|</code> — такт, <code>||</code> — цезура, <code>:8</code> — восьмая, <code>~</code> — проходящая, <code>(Соль)</code> — модуляция\n\n"
+            "Пример:\n<code>до1 | Соль1 соль1 Фа1 ми1 | Ми1 ре1 до1 ре1 | Си0 до1 ре1 фад1 | Соль1</code>",
             parse_mode="HTML",
         )
         return
@@ -304,7 +305,7 @@ def message_handler(message):
                 bot.send_message(uid, f"Тональность: <b>{html.escape(key_info['label'])}</b>\nЧто решаем?", parse_mode="HTML", reply_markup=mk)
 
         elif step == WAITING_MODE:
-            mode = 'min' if ('min' in text.lower() or text.strip() == 'm' or 'moll' in text.lower()) else 'maj'
+            mode = 'min' if (any(k in text.lower() for k in ('min', 'moll', 'мин')) or text.strip() == 'm') else 'maj'
             st['key_info'] = spelling.key_info_from_fifths(st['fifths'], mode)
             st['step'] = WAITING_TASK
             mk = types.InlineKeyboardMarkup(row_width=2)
@@ -331,6 +332,26 @@ def message_handler(message):
     except Exception as e:
         bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
 
+def _start_health_server():
+    port = os.getenv('PORT')
+    if not port:
+        return
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, format, *args):
+            pass
+
+    server = HTTPServer(('0.0.0.0', int(port)), _Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    logging.info("Health server listening on port %s", port)
+
 if __name__ == '__main__':
+    _start_health_server()
     print("Бот запущен!")
-    bot.infinity_polling()
+    bot.infinity_polling(skip_pending=True)
