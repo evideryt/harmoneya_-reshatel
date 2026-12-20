@@ -68,14 +68,17 @@ def get_candidate_keys(timeline, max_level=3, auto_mod=True):
     bf, bm = base['fifths'], base['mode']
     base_core, _ = _scale_pcs(base['root'], bm)
 
-    # Если 1-й уровень и все ноты в диатонике стартовой тональности — не усложняем
-    if max_level == 1 and all((it['midi'] % 12) in base_core or it.get('is_passing') for it in timeline):
+    # Если вся мелодия/бас чисто диатонические в исходной тональности:
+    # на 1-м уровне модуляции не ищем; на 2-3 уровне не ищем фейковых модуляций, если нет цезур и финал на тонике
+    all_diatonic = all((it['midi'] % 12) in base_core or it.get('is_passing') for it in timeline)
+    has_caesura = any(it.get('is_caesura') for it in timeline[:-1])
+    ends_on_tonic = (timeline[-1]['midi'] % 12 == base['root'])
+    if all_diatonic and (max_level == 1 or (ends_on_tonic and not has_caesura)):
         return [[_key_from_item(it)] for it in timeline]
 
     pool = _build_key_pool(bf, bm, max_level)
     pcs = [it['midi'] % 12 for it in timeline]
     max_cands = 2 if max_level == 1 else (3 if max_level == 2 else 3)
-
     raw_selected = []
     for i, it in enumerate(timeline):
         if it.get('manual_key') or i == 0:

@@ -5,7 +5,7 @@ import theory_core
 import rules
 import spelling
 import tonal
-
+import planner
 NCT_DISPLAY = {
     'passing':      '~прох.',
     'neighbor':     '~всп.',
@@ -55,7 +55,8 @@ def _build_nct_node(item, prev_node, nct_type, task_type):
     """Создаёт узел проходящего/вспомогательного/предъёма поверх текущего аккорда."""
     anchor = prev_node.get('anchor', prev_node)
     nct_count = prev_node.get('nct_count', 0) + 1
-    if nct_count > 2 and nct_type != 'explicit':
+    max_nct = 2 if item.get('is_short') else 1
+    if nct_count > max_nct and nct_type != 'explicit':
         return None
 
     fv = 3 if task_type == 'bass' else 0
@@ -231,16 +232,19 @@ def _get_anchor_and_prev_anchor(history, step_i, prev_state_idx):
         cur_s = prev_s
     return p_node, anchor, pp_node
 
-def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nct=True, beam_width=120):
+def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nct=True, beam_width=120, rhythm='smooth'):
     if not timeline_data:
         raise ValueError("Пустая последовательность нот!")
 
     n = len(timeline_data)
     has_meter = any(it.get('is_strong') for it in timeline_data[1:])
+    near_caesuras = [any(timeline_data[j].get('is_caesura') for j in range(i + 1, min(n, i + 4))) for i in range(n)]
     cand_keys_per_step = tonal.get_candidate_keys(timeline_data, max_level=max_level, auto_mod=auto_mod)
+    macro_plan, _ = planner.build_macro_plan(
+        timeline_data, cand_keys_per_step, task_type=task_type,
+        max_level=max_level, auto_mod=auto_mod, auto_nct=auto_nct, rhythm=rhythm
+    )
     start_key = (timeline_data[0]['root'], timeline_data[0]['mode'])
-
-    # 1. Генерация аккордовых слоёв
     layers = []
     nct_kinds = [_classify_nct(timeline_data, i, auto_nct) for i in range(n)]
     for i, item in enumerate(timeline_data):
@@ -263,8 +267,29 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
         raise ValueError(f"Не удалось начать задачу с ноты {note_lbl} в {timeline_data[0]['key_label']}.")
 
     # 2. Инициализация Beam Search: history[i] = [(cost, node_dict, prev_state_idx), ...]
+    def _macro_bonus(nd, hint):
+        if hint is None:
+            return 0
+        if (nd['key_root'], nd['key_mode']) != hint['key'] or nd['group'] not in hint['allowed_groups']:
+            return 0
+        # Если макро-план на этой ноте предсказывает проходящий/вспомогательный, не даём бонус за смену аккорда
+        if hint.get('nct') in ('passing', 'neighbor') and rhythm == 'smooth':
+            return 0
+        mid = hint['macro_id']
+        if rhythm == 'smooth':
+            if hint.get('is_arpeggio') or mid.startswith('SEC_') or mid in ('K', 'DD'):
+                return -125
+            return -75
+        else:
+            if mid.startswith('SEC_') or mid in ('K', 'DD'):
+                return -85
+            return -35
+
     history = []
-    init_states = [(rules.calculate_start_cost(nd) + nd['unary_cost'], nd, -1) for nd in layers[0]]
+    init_states = [
+        (rules.calculate_start_cost(nd) + nd['unary_cost'] + _macro_bonus(nd, macro_plan[0]), nd, -1)
+        for nd in layers[0]
+    ]
     init_states.sort(key=lambda x: x[0])
     history.append(init_states[:beam_width])
 
@@ -276,6 +301,7 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
         curr_layer = layers[i]
         nct_kind = nct_kinds[i]
         item = timeline_data[i]
+        hint = macro_plan[i]
         candidates = []
 
         # Предвычисляем anchor и pp_node для каждого состояния в prev_states
@@ -287,6 +313,9 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
         # А) Переходы в обычные аккорды и задержания из curr_layer
         for c_node in curr_layer:
             c_is_susp = (c_node.get('nct_type') == 'suspension')
+            m_bonus = _macro_bonus(c_node['base_voicing'] if c_is_susp else c_node, hint)
+            if c_is_susp and hint is not None and hint.get('nct') == 'suspension':
+                m_bonus -= 45
             best_for_curr = []
 
             for ps_idx, p_cost, p_node, anchor, pp_node in prev_info:
@@ -298,7 +327,7 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
                         continue
                     c_rk = (c_node['chord_name'], c_node['pitches'], c_node['key_root'], c_node['key_mode'])
                     if c_rk == p_node['resolve_key']:
-                        best_for_curr.append((p_cost - 190, c_node, ps_idx))
+                        best_for_curr.append((p_cost - 190 + m_bonus, c_node, ps_idx))
                     continue
 
                 if c_is_susp:
@@ -307,8 +336,10 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
                         continue
                     tc = p_cost + rules.calculate_cost(
                         anchor, c_node['base_voicing'], pp_node, task_type, max_level, False, auto_mod,
-                        has_meter=has_meter, steps_to_end=n - 1 - i
-                    ) + 45
+                        has_meter=has_meter, steps_to_end=n - 1 - i,
+                        step_idx=i, total_steps=n, near_caesura=near_caesuras[i],
+                        prev_nct_type=p_nct, rhythm=rhythm
+                    ) + 45 + m_bonus
                     # Перекрещивание с реальной задержанной нотой
                     cp, pp_ = c_node['pitches'], p_node['pitches']
                     if (cp[1] > pp_[0] or cp[2] > pp_[1] or cp[3] > pp_[2] or
@@ -320,8 +351,10 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
                 # Обычный переход (от реального аккорда или после проходящего/вспомогательного)
                 tc = p_cost + rules.calculate_cost(
                     anchor, c_node, pp_node, task_type, max_level, is_last, auto_mod,
-                    has_meter=has_meter, steps_to_end=n - 1 - i
-                )
+                    has_meter=has_meter, steps_to_end=n - 1 - i,
+                    step_idx=i, total_steps=n, near_caesura=near_caesuras[i],
+                    prev_nct_type=p_nct, rhythm=rhythm
+                ) + m_bonus
                 if p_nct is not None:
                     tc += rules.check_nct_exit(p_node, c_node, task_type)
                     # После проходящей между перемещениями одной гармонии даём лёгкий бонус на слабой доле
@@ -334,8 +367,6 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
             if best_for_curr:
                 best_for_curr.sort(key=lambda x: x[0])
                 candidates.extend(best_for_curr[:2])
-
-        # Б) Динамические NCT-узлы (проходящие, вспомогательные, предъёмы, ручные '~')
         if nct_kind is not None:
             for ps_idx, p_cost, p_node, anchor, _ in prev_info:
                 if p_node.get('nct_type') == 'suspension':
@@ -344,38 +375,66 @@ def solve(timeline_data, task_type='melody', max_level=3, auto_mod=True, auto_nc
                 if nct_node is None:
                     continue
 
+                same_bar_nct = (anchor.get('bar_idx') == item['bar_idx'])
+                in_chord = (item['midi'] % 12) in anchor['tones']
+                near_end = (i == n - 2)
+                unstable_anchor = (
+                    anchor['seventh_voice'] is not None
+                    or anchor['ninth_voice'] is not None
+                    or anchor['func'] in ('SEC_D', 'DD', 'K')
+                    or anchor['chord_name'] in ('T64', 'D64', 'S64', 's64_harm', 'DVII6', 'VII53_nat', 'VII6_nat')
+                )
+                if not item.get('is_short') and nct_kind in ('passing', 'neighbor') and unstable_anchor:
+                    continue
+
+                harsh_clash = (
+                    not item.get('is_short')
+                    and any(abs(item['midi'] - nct_node['pitches'][j]) % 12 in (1, 11) for j in range(4) if j != fv)
+                )
                 if nct_kind == 'explicit':
                     step_cost = -250
                 elif item.get('is_short'):
-                    step_cost = 15 if nct_kind == 'passing' else 45
-                elif nct_kind == 'passing':
-                    in_chord = (item['midi'] % 12) in anchor['tones']
-                    step_cost = 160 if in_chord else 75
-                elif nct_kind == 'neighbor':
-                    step_cost = 145
+                    step_cost = -75 if nct_kind == 'passing' else -55
+                elif nct_kind in ('passing', 'neighbor'):
+                    if rhythm == 'smooth' and not in_chord and not near_end and (same_bar_nct or not has_meter):
+                        step_cost = 10 if nct_kind == 'passing' else 22
+                    else:
+                        step_cost = (75 if in_chord else 55) if nct_kind == 'passing' else (80 if in_chord else 65)
+                    if has_meter and not same_bar_nct:
+                        step_cost += 140
+                    if unstable_anchor:
+                        step_cost += 110
+                    if harsh_clash:
+                        step_cost += 75
                 else:  # anticipation
-                    step_cost = 95
+                    step_cost = 25 if rhythm == 'smooth' else 40
+
+                if hint is not None and hint.get('nct') == nct_kind:
+                    if (anchor['key_root'], anchor['key_mode']) == hint['key'] and anchor['group'] in hint['allowed_groups']:
+                        step_cost -= (65 if rhythm == 'smooth' else 15)
 
                 candidates.append((p_cost + step_cost, nct_node, ps_idx))
-
         if not candidates:
             note_lbl = spelling.note_name_from_midi(item['midi'], item['prefer_flats'], item.get('input_spelling'))
             raise ValueError(f"Не удалось построить голосоведение на шаге {i+1} ({note_lbl}). Попробуйте поднять курс или включить Авто-НАЗ.")
 
         candidates.sort(key=lambda x: x[0])
 
-        # Отбор луча с сохранением разнообразия по (тональность, группа аккорда)
-        next_beam, kg_cnt = [], {}
+        # Отбор луча с сохранением разнообразия по (тональность, группа аккорда, тип НАЗ)
+        next_beam, kg_cnt, overflow = [], {}, []
         for st in candidates:
             nd = st[1]
             kg = (nd['key_root'], nd['key_mode'], nd['group'], nd.get('nct_type'))
-            if kg_cnt.get(kg, 0) < 20 or len(next_beam) < beam_width // 2:
+            if kg_cnt.get(kg, 0) < 12:
                 next_beam.append(st)
                 kg_cnt[kg] = kg_cnt.get(kg, 0) + 1
+            else:
+                overflow.append(st)
             if len(next_beam) >= beam_width:
                 break
+        if len(next_beam) < beam_width and overflow:
+            next_beam.extend(overflow[:beam_width - len(next_beam)])
         history.append(next_beam)
-
     # 3. Выбор лучшего финала (последний шаг всегда реальный аккорд)
     best_final_cost, best_state_idx = float('inf'), 0
     for s_idx, (cost, node, p_state_idx) in enumerate(history[-1]):

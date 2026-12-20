@@ -137,7 +137,7 @@ def check_nct_exit(nct_node, curr_node, task_type='melody'):
             pen += 2200
     return pen
 
-def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3, is_last_step=False, auto_mod=False, has_meter=True, steps_to_end=99):
+def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody', max_level=3, is_last_step=False, auto_mod=False, has_meter=True, steps_to_end=99, step_idx=1, total_steps=16, near_caesura=False, prev_nct_type=None, rhythm='smooth'):
     cost = curr_node['unary_cost']
     prev, curr = prev_node['pitches'], curr_node['pitches']
     prev_pcs, curr_pcs = prev_node['pcs'], curr_node['pcs']
@@ -148,8 +148,8 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
     m0, m1, m2, m3 = curr[0]-prev[0], curr[1]-prev[1], curr[2]-prev[2], curr[3]-prev[3]
     moves = (m0, m1, m2, m3)
     same_key = (prev_node['key_root'] == curr_node['key_root'] and prev_node['key_mode'] == curr_node['key_mode'])
-    same_harmony = same_key and (pg == cg)
-
+    same_harmony = same_key and (pg == cg) and (pf != 'SEC_D' or ('VII' in pn) == ('VII' in cn))
+    same_bar = (prev_node.get('bar_idx') == curr_node.get('bar_idx'))
     # 1. Параллелизмы, антипараллелизмы, ум.5->ч.5, скрытые 5/8
     for i in range(4):
         mi, pi, ci = moves[i], prev[i], curr[i]
@@ -196,6 +196,12 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         if vi in (1, 2):
             if leap == 0: cost -= 15
             elif leap <= 2: pass
+            elif same_harmony and (same_bar or not has_meter) and m3 == 0:
+                # Перемещение одного аккорда при стоящем басе допускает терции/кварты в средних голосах
+                if leap <= 4: pass
+                elif leap <= 5: cost += 25
+                elif leap <= 7: cost += 180
+                else: cost += 900 + (leap - 7) * 250
             elif leap <= 4: cost += 40
             elif leap <= 5: cost += 150
             elif leap <= 7: cost += 450
@@ -229,9 +235,8 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         if sv is not None:
             dd = prev[sv] - curr[sv]
             if dd in (1, 2): cost -= 40
-            elif dd == 0 and (curr_node['seventh_voice'] is not None or cn in ('K64', 'D64', 'S64')): pass
+            elif dd == 0 and (curr_node['seventh_voice'] == sv or cn in ('K64', 'D64', 'S64')): pass
             elif pn == 'D43' and cn == 'T6' and dd in (-1, -2): pass
-            elif pg == 'SII7' and cf in ('D', 'K') and dd == 0: pass
             elif (not same_key) and mk == 'enharmonic' and dd in (-1, 0, 1, 2): pass
             else: cost += 6000
 
@@ -243,9 +248,10 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         lv = prev_node['leading_voice']
         if lv is not None and same_key:
             du = curr[lv] - prev[lv]
-            if du == 1: cost -= 45
+            if du == 1: cost -= 35
             elif lv in (1, 2) and du in (-3, -4) and cn in ('T53', 'S53', 'TSVI53', 'SII53'): cost += 60
-            elif du in (0, -1) and cf in ('D', 'DD', 'SEC_D'): cost += 30
+            elif du == 0 and cf in ('D', 'DD', 'SEC_D'): cost += 25
+            elif du == -1 and ((pf == 'DD' and cg == 'D7') or (pf == 'SEC_D' and cf in ('D', 'DD', 'SEC_D'))): cost += 35
             elif pf == 'D' and cn == 'K64': pass
             else: cost += 4500 if lv in (0, 3) else 2400
 
@@ -274,8 +280,18 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         if not ok_d6:
             cost += 5500
 
-    # 7. Гармоническая синкопа / перемещение и защита от «залипания» на одной функции
     c_str, p_str = curr_node.get('is_strong', False), prev_node.get('is_strong', False)
+    # 6в. Септима в басу (секундаккорд): нельзя скакать в басу и ставить неприготовленно на сильную долю
+    if curr_node['seventh_voice'] == 3 and not same_harmony:
+        if abs(m3) > 2:
+            cost += 2800
+        elif has_meter and c_str and m3 != 0:
+            cost += 1200
+        elif m3 in (0, -1, -2):
+            cost -= 25
+
+    # 7. Гармонический ритм, перемещения внутри такта и защита от «залипания»
+    smooth = (rhythm == 'smooth')
     pp_same_key = (
         prev_prev_node is not None and same_key
         and prev_prev_node['key_root'] == prev_node['key_root']
@@ -285,61 +301,115 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         if has_meter and c_str and not p_str:
             cost += 4800
         elif prev != curr:
-            if pp_same_key and prev_prev_node['group'] == pg:
-                cost += 180
-            elif pf == 'SEC_D':
-                cost -= 65
+            base_c = constants.CHORD_TABLE[cn].get('base_cost', 0)
+            if same_bar and has_meter:
+                # Перемещение одного аккорда/функции внутри такта не платит повторный штраф редкого аккорда
+                cost -= min(base_c, 95) + (35 if smooth else 15)
+            elif pp_same_key and prev_prev_node['group'] == pg:
+                cost += 140
             else:
-                cost -= 25
+                cost -= min(base_c, 85 if smooth else 55) + (25 if smooth else 10)
         else:
-            cost += 160
-    elif pp_same_key:
-        if prev_prev_node['group'] == pg == cg:
-            cost += 220
-        elif prev_prev_node['func'] == pf == cf and cf in ('T', 'D'):
-            cost += 75 if (cf == 'D' and steps_to_end <= 2) else 170
+            if prev_nct_type in ('neighbor', 'passing') and (same_bar or not has_meter):
+                # Возврат после проходящего/вспомогательного — не платит второй base_cost, но без чит-бонуса
+                base_c = constants.CHORD_TABLE[cn].get('base_cost', 0)
+                cost -= min(base_c, 70) + (20 if smooth else 10)
+            else:
+                cost += 180
+    else:
+        if (smooth and has_meter and same_bar and not c_str and same_key
+                and prev_nct_type is None and steps_to_end > 2
+                and pn not in ('K64', 'T64', 'D64', 'S64', 's64_harm')
+                and cn not in ('T64', 'D64', 'S64', 's64_harm')
+                and pf not in ('DD', 'SEC_D')
+                and not curr_node.get('is_caesura')):
+            cost += 35
+        if pp_same_key and prev_prev_node['func'] == pf == cf and cf in ('T', 'D'):
+            cost += 45 if (cf == 'D' and steps_to_end <= 2) else 140
+    # 8. Функциональный синтаксис, кадансовый K64, DD, отклонения и модуляции
+    is_final_cadence = (1 <= steps_to_end <= 4)
+    pos_ratio = step_idx / max(total_steps - 1, 1)
+    is_mid_cadence = near_caesura or (total_steps >= 12 and c_str and 0.38 <= pos_ratio <= 0.56)
+    in_cadence_zone = is_final_cadence or is_mid_cadence
+    too_early_for_k64 = (step_idx < 3) or (total_steps >= 8 and step_idx < total_steps // 3 and not near_caesura)
 
-    # 8. Функциональный синтаксис и модуляции
+    # K64 проверяем вне same_key, чтобы не пролезал на слабую долю при смене тональности
+    if cn == 'K64':
+        if has_meter and not c_str:
+            cost += 5500
+        elif not has_meter and not is_final_cadence and not near_caesura:
+            cost += 420
+        if too_early_for_k64:
+            cost += 1800
+        elif not in_cadence_zone:
+            cost += 380
+        if same_key:
+            if pf in ('S', 'DD'):
+                cost -= 110 if in_cadence_zone else 25
+            elif pf == 'T':
+                cost += 55
+            elif pf in ('D', 'K', 'SEC_D'):
+                cost += 5500
+        else:
+            cost += 450
+
+    if pn == 'K64':
+        if same_key and cf == 'D':
+            if cg in ('DVII', 'DVII7'):
+                cost += 1800
+            elif cn in ROOT_DOMINANTS and curr_pcs[3] == prev_pcs[3]:
+                cost -= 95
+            elif curr_pcs[3] == prev_pcs[3]:
+                cost -= 25
+            else:
+                cost += 160
+        else:
+            cost += 7500
+
     if same_key:
         if pf == 'D' and cf == 'S':
             cost += (-80 if (pg == 'd_nat' and cn in ('S6', 'S53')) else 4500)
 
-        if cn == 'K64':
-            if has_meter and not c_str:
-                cost += 5500
-            elif not has_meter:
-                cost += (-160 if 2 <= steps_to_end <= 4 else 220)
-            if pf in ('S', 'DD'): cost -= 290
-            elif pf == 'T': cost += 40
-            elif pf in ('D', 'K', 'SEC_D'): cost += 5500
-        if pn == 'K64':
-            if cf == 'D': cost += (-420 if curr_pcs[3] == prev_pcs[3] else 120)
-            else: cost += 7500
+        if cf == 'DD' and not same_harmony:
+            fv = 3 if task_type == 'bass' else 0
+            fv_is_alt = (fv in curr_node['alt_up_voices']) or (fv in curr_node['alt_down_voices'])
+            if not fv_is_alt and not in_cadence_zone:
+                cost += 110
 
         if pf == 'DD':
-            if cf in ('K', 'D'): cost -= 280
-            elif cf == 'DD': cost -= 20
+            if cf == 'K': cost -= 75
+            elif cn in ROOT_DOMINANTS: cost -= 80
+            elif cg in ('DVII', 'DVII7'): cost += 1200
+            elif cf == 'D': cost -= 20
+            elif cf == 'DD': cost -= 15
             elif cf == 'SEC_D' and max_level >= 3: cost += 650
             else: cost += 6500
 
         if pf == 'SEC_D':
             tgt = prev_node.get('target')
             if cn in constants.TARGET_CHORD_GROUPS.get(tgt, ()):
-                cost -= (250 if max_level >= 3 else 230)
+                cost -= 115 if c_str else 95
             elif cf == 'SEC_D' and curr_node.get('target') == tgt:
-                pass
-            elif cn in constants.DECEPTIVE_TARGET_GROUPS.get(tgt, ()): cost += 320
-            elif cf in ('DD', 'D', 'SEC_D') and max_level >= 3 and curr_node['seventh_voice'] is not None: cost += 420
+                if c_str or ('VII' in pn) != ('VII' in cn):
+                    cost += 260
+            elif cn in constants.DECEPTIVE_TARGET_GROUPS.get(tgt, ()): cost += 280
+            elif cf in ('DD', 'D', 'SEC_D') and max_level >= 3 and curr_node['seventh_voice'] is not None: cost += 360
             else: cost += 6800
 
+        if (cf == 'SEC_D' and pp_same_key and not (same_bar and same_harmony)
+                and prev_prev_node.get('func') == 'SEC_D' and prev_prev_node.get('target') == curr_node.get('target')):
+            cost += 180
         if cn == 'T53_inc' and pn not in ('D7', 'D7_6', 'D7b5', 'D7#5_maj'): cost += 4200
         if pn == 'D7_inc' and cn not in ('T53', 'TSVI53', 'D7', 'D65', 'D43', 'D2'): cost += 1800
 
         if pf == 'D' and cn == 'TSVI53':
-            cost += (-120 if curr_node['doubled_pc'] == k_root % 12 else 2800)
+            cost += (-90 if curr_node['doubled_pc'] == k_root % 12 else 2800)
 
         if pn == 'D2' and cf == 'T' and cn != 'T6': cost += 3500
         if pn == 'D65' and cf == 'T' and cn not in ('T53', 'T53_inc'): cost += 2500
+        if pn == 'DVII43' and cf == 'T' and cn != 'T6': cost += 2400
+        if pn == 'DVII7' and cf == 'T' and cn != 'T53': cost += 2000
+        if pn == 'DVII65' and cf == 'T' and cn not in ('T6', 'T53'): cost += 1800
 
         # Проходящие и вспомогательные 6/4
         bs = abs(m3)
@@ -355,27 +425,36 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
         if pn == 'D64':
             ok_e = cn in ('T53', 'T6') and bs in (1, 2)
             if ok_e and prev_prev_node is not None:
-                cost += (-320 if (prev[3] - prev_prev_node['pitches'][3]) * m3 > 0 else 2200)
+                cost += (-140 if (prev[3] - prev_prev_node['pitches'][3]) * m3 > 0 else 2200)
             elif not ok_e: cost += 4500
         elif pn == 'T64':
-            ok_p = cn in ('S53', 'S6', 's53_harm', 's6_harm') and bs in (1, 2)
-            ok_a = cn in ('D53', 'D7', 'D7_inc') and bs == 0
-            if ok_p and prev_prev_node is not None:
-                cost += (-300 if (prev[3] - prev_prev_node['pitches'][3]) * m3 > 0 else 2200)
-            elif ok_a: cost -= 250
-            else: cost += 4500
+            pp_n = prev_prev_node['chord_name'] if prev_prev_node is not None else None
+            pp_b = prev_prev_node['pitches'][3] if prev_prev_node is not None else None
+            ok_p = (
+                cn in ('S53', 'S6', 's53_harm', 's6_harm') and bs in (1, 2)
+                and pp_n in ('S53', 'S6', 's53_harm', 's6_harm')
+            )
+            ok_a = (
+                cn in ('D53', 'D7', 'D7_inc') and bs == 0
+                and pp_n in ('D53', 'D7', 'D7_inc') and pp_b == prev[3]
+            )
+            if ok_p:
+                cost += (-130 if (prev[3] - pp_b) * m3 > 0 else 2200)
+            elif ok_a:
+                cost -= 115
+            else:
+                cost += 4500
         elif pn in ('S64', 's64_harm'):
-            cost += (-280 if (cn == 'T53' and m3 == 0) else 4200)
-
-        if pf == 'T' and cf == 'S': cost -= 85
-        elif pg == 'T' and cg == 'VI': cost -= 45
-        elif pg == 'VI' and cf == 'S': cost -= 90
-        elif pf == 'S' and cf in ('D', 'K', 'DD'): cost -= 110
-        elif pf == 'D' and cf == 'T': cost -= 90
+            pp_ok = (prev_prev_node is None) or (prev_prev_node['chord_name'] == 'T53' and prev_prev_node['pitches'][3] == prev[3])
+            cost += (-125 if (cn == 'T53' and m3 == 0 and pp_ok) else 4200)
+        if pf == 'T' and cf == 'S': cost -= 55
+        elif pg == 'T' and cg == 'VI': cost -= 35
+        elif pg == 'VI' and cf == 'S': cost -= 65
+        elif pf == 'S' and cf in ('D', 'K', 'DD'): cost -= 70
+        elif pf == 'D' and cf == 'T': cost -= 65
     else:
         # Смена тональности
         if auto_mod and not curr_node.get('manual_key_change'):
-            # Запрещаем мгновенный дребезг A->B->A и A->B->C на соседних нотах
             if prev_prev_node is not None:
                 pp_key = (prev_prev_node['key_root'], prev_prev_node['key_mode'])
                 p_key = (prev_node['key_root'], prev_node['key_mode'])
@@ -387,11 +466,11 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
 
             dist = tonal.key_distance(prev_node['key_fifths'], prev_node['key_mode'],
                                       curr_node['key_fifths'], curr_node['key_mode'])
-            base_switch = 540 if dist <= 1 else (820 if dist == 2 else 1080)
+            base_switch = 720 if dist <= 1 else (980 if dist == 2 else 1220)
             if mk == 'diatonic':
-                cost += base_switch - 210 - (90 if cf in ('D', 'DD', 'S') else 0)
+                cost += base_switch - 170 - (60 if cf in ('D', 'DD', 'S') else 0)
             elif mk == 'enharmonic':
-                cost += base_switch - 320
+                cost += base_switch - 290
             elif max_level >= 3 and (abs(m0) == 1 or abs(m1) == 1 or abs(m2) == 1 or abs(m3) == 1):
                 cost += base_switch + 1000
             else:
@@ -405,7 +484,6 @@ def calculate_cost(prev_node, curr_node, prev_prev_node=None, task_type='melody'
                 cost += 1200
             else:
                 cost += 2600
-
     # 9. Цезура (половинный каданс)
     if curr_node.get('is_caesura'):
         if cn == 'D53': cost -= 450 + (250 if pn == 'K64' else 0)
@@ -433,7 +511,7 @@ def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='mel
     pd, cd = prev_node['display'], curr_node['display']
     pf, cf = prev_node['func'], curr_node['func']
     same_key = (prev_node['key_root'] == curr_node['key_root'] and prev_node['key_mode'] == curr_node['key_mode'])
-    same_harmony = same_key and (prev_node['group'] == curr_node['group'])
+    same_harmony = same_key and (prev_node['group'] == curr_node['group']) and (pf != 'SEC_D' or ('VII' in pn) == ('VII' in cn))
 
     for i in range(4):
         for j in range(i + 1, 4):
@@ -478,7 +556,7 @@ def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='mel
             dd = prev[sv] - curr[sv]
             ok_7 = (
                 (dd in (1, 2))
-                or (dd == 0 and (curr_node['seventh_voice'] is not None or cn in ('K64','D64','S64') or prev_node['group'] == 'SII7'))
+                or (dd == 0 and (curr_node['seventh_voice'] == sv or cn in ('K64','D64','S64')))
                 or (pn == 'D43' and cn == 'T6' and dd in (-1, -2))
                 or ((not same_key) and mk == 'enharmonic' and dd in (-1, 0, 1, 2))
             )
@@ -496,25 +574,28 @@ def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='mel
     if has_meter and same_harmony and curr_node.get('is_strong') and not prev_node.get('is_strong'):
         report.append("⚠️ Гармоническая синкопа через такт"); penalty += 4800
 
+    if has_meter and cn == 'K64' and not curr_node.get('is_strong'):
+        report.append("❌ K64 на слабой доле"); penalty += 5500
+    if pn == 'K64' and (not same_key or cf != 'D'):
+        report.append("❌ K64 не разрешён в D"); penalty += 7500
+
     if same_key:
         if pf == 'D' and cf == 'S' and prev_node['group'] != 'd_nat':
             report.append("❌ Запрещённый оборот D → S"); penalty += 4500
-        if has_meter and cn == 'K64' and not curr_node.get('is_strong'):
-            report.append("❌ K64 на слабой доле"); penalty += 5500
-        if pn == 'K64' and cf != 'D':
-            report.append("❌ K64 не разрешён в D"); penalty += 7500
         if pf == 'SEC_D' and cn in constants.TARGET_CHORD_GROUPS.get(prev_node.get('target'), ()):
             report.append(f"✅ Отклонение {pd} → {cd}")
-        elif pf == 'DD' and cf in ('K', 'D'):
+        elif pf == 'DD' and cf in ('K', 'D') and curr_node['group'] not in ('DVII', 'DVII7'):
             report.append(f"✅ Двойная доминанта {pd} → {cd}")
         elif pf == 'D' and cn == 'TSVI53':
             report.append("✅ Прерванный оборот")
         elif pn == 'D64' and cn in ('T53', 'T6') and abs(moves[3]) in (1, 2):
             report.append("✅ Проходящий D64")
         elif pn == 'T64' and cn in ('S53', 'S6', 's53_harm', 's6_harm') and abs(moves[3]) in (1, 2):
-            report.append("✅ Проходящий T64")
+            if prev_prev_node is None or prev_prev_node['chord_name'] in ('S53', 'S6', 's53_harm', 's6_harm'):
+                report.append("✅ Проходящий T64")
         elif pn == 'T64' and cn in ('D53', 'D7', 'D7_inc') and moves[3] == 0:
-            report.append("✅ Вспомогательный T64")
+            if prev_prev_node is None or (prev_prev_node['chord_name'] in ('D53', 'D7', 'D7_inc') and prev[3] == prev_prev_node['pitches'][3]):
+                report.append("✅ Вспомогательный T64")
     else:
         if mk == 'diatonic':
             report.append(f"✅ Посредник: {pd} = {mname}")
@@ -522,5 +603,4 @@ def analyze_transition(prev_node, curr_node, prev_prev_node=None, task_type='mel
             report.append(f"🎓 Энгарм. посредник: {pd} = {mname}")
         else:
             report.append("⚠️ Модуляция без посредника"); penalty += 2600
-
     return report, penalty

@@ -51,6 +51,7 @@ def _result_markup(sol):
     auto_nct = sol['auto_nct']
     orn = sol['ornamented']
     task = sol['task']
+    rhythm = sol.get('rhythm', 'smooth')
 
     mk = types.InlineKeyboardMarkup(row_width=3)
     mk.add(
@@ -66,7 +67,10 @@ def _result_markup(sol):
     mk.add(
         types.InlineKeyboardButton(f"🔀 Мод: {'ВКЛ' if auto_mod else 'ВЫКЛ'}", callback_data="toggle_mod"),
         types.InlineKeyboardButton(f"🎵 НАЗ: {'ВКЛ' if auto_nct else 'ВЫКЛ'}", callback_data="toggle_nct"),
-        types.InlineKeyboardButton(f"🔄 {'Бас' if task == 'melody' else 'Мел.'}", callback_data="toggle_task"),
+        types.InlineKeyboardButton(f"⏱ {'Плавный' if rhythm == 'smooth' else 'Хорал'}", callback_data="toggle_rhythm"),
+    )
+    mk.add(
+        types.InlineKeyboardButton(f"🔄 Переключить на {'Бас' if task == 'melody' else 'Мелодию'}", callback_data="toggle_task"),
     )
     return mk
 
@@ -77,12 +81,13 @@ def _render_solution_html(sol):
     tonal_plan = sol['tonal_plan']
     level = sol['level']
     task = sol['task']
+    rhythm_lbl = "Плавный" if sol.get('rhythm', 'smooth') == 'smooth' else "Хорал"
     orn_tag = " | ✨ +проходящие" if sol['ornamented'] else ""
 
     table_str = html.escape(_format_table(result))
     head = (
         f"<b>{html.escape(constants.LEVEL_NAMES[level])}</b>\n"
-        f"Задача: {'Мелодия' if task == 'melody' else 'Бас'}{orn_tag}\n"
+        f"Задача: {'Мелодия' if task == 'melody' else 'Бас'} | Ритм: {rhythm_lbl}{orn_tag}\n"
         f"План: <b>{html.escape(tonal_plan)}</b>\n"
         f"<pre>{table_str}</pre>"
     )
@@ -106,22 +111,22 @@ def _render_solution_html(sol):
             head += "\n\n<b>Анализ:</b>\n" + "\n".join(lines)
     return head[:4090]
 
-def _solve_and_store(chat_id, timeline, key_info, task, level, auto_mod=True, auto_nct=True, ornamented=False):
+def _solve_and_store(chat_id, timeline, key_info, task, level, auto_mod=True, auto_nct=True, ornamented=False, rhythm='smooth'):
     base_result, stats, score, tonal_plan = solver.solve(
-        timeline, task_type=task, max_level=level, auto_mod=auto_mod, auto_nct=auto_nct
+        timeline, task_type=task, max_level=level, auto_mod=auto_mod, auto_nct=auto_nct, rhythm=rhythm
     )
     active = ornament.add_passing_tones(base_result, task) if ornamented else base_result
     sol = {
         'timeline': timeline, 'key_info': key_info, 'task': task, 'level': level,
-        'auto_mod': auto_mod, 'auto_nct': auto_nct, 'ornamented': ornamented,
+        'auto_mod': auto_mod, 'auto_nct': auto_nct, 'ornamented': ornamented, 'rhythm': rhythm,
         'base_result': base_result, 'active_result': active,
         'stats': stats, 'score': score, 'tonal_plan': tonal_plan,
     }
     last_solutions[chat_id] = sol
     return sol
 
-def _send_solution(chat_id, timeline, key_info, task, level, auto_mod=True, auto_nct=True, edit_msg_id=None, ornamented=False):
-    sol = _solve_and_store(chat_id, timeline, key_info, task, level, auto_mod, auto_nct, ornamented)
+def _send_solution(chat_id, timeline, key_info, task, level, auto_mod=True, auto_nct=True, edit_msg_id=None, ornamented=False, rhythm='smooth'):
+    sol = _solve_and_store(chat_id, timeline, key_info, task, level, auto_mod, auto_nct, ornamented, rhythm)
     text = _render_solution_html(sol)
     mk = _result_markup(sol)
     if edit_msg_id:
@@ -229,29 +234,40 @@ def callback_handler(call):
         new_lv = int(data.replace("lvl_", ""))
         try:
             _send_solution(uid, sol['timeline'], sol['key_info'], sol['task'], new_lv,
-                           sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id, ornamented=sol['ornamented'])
+                           sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id,
+                           ornamented=sol['ornamented'], rhythm=sol['rhythm'])
         except Exception as e:
             bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
     elif data == "toggle_mod":
         try:
             _send_solution(uid, sol['timeline'], sol['key_info'], sol['task'], sol['level'],
-                           not sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id, ornamented=sol['ornamented'])
+                           not sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id,
+                           ornamented=sol['ornamented'], rhythm=sol['rhythm'])
         except Exception as e:
             bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
     elif data == "toggle_nct":
         try:
             _send_solution(uid, sol['timeline'], sol['key_info'], sol['task'], sol['level'],
-                           sol['auto_mod'], not sol['auto_nct'], edit_msg_id=msg_id, ornamented=sol['ornamented'])
+                           sol['auto_mod'], not sol['auto_nct'], edit_msg_id=msg_id,
+                           ornamented=sol['ornamented'], rhythm=sol['rhythm'])
+        except Exception as e:
+            bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
+    elif data == "toggle_rhythm":
+        new_rhythm = 'chorale' if sol['rhythm'] == 'smooth' else 'smooth'
+        try:
+            _send_solution(uid, sol['timeline'], sol['key_info'], sol['task'], sol['level'],
+                           sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id,
+                           ornamented=sol['ornamented'], rhythm=new_rhythm)
         except Exception as e:
             bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
     elif data == "toggle_task":
         new_task = 'bass' if sol['task'] == 'melody' else 'melody'
         try:
             _send_solution(uid, sol['timeline'], sol['key_info'], new_task, sol['level'],
-                           sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id, ornamented=sol['ornamented'])
+                           sol['auto_mod'], sol['auto_nct'], edit_msg_id=msg_id,
+                           ornamented=sol['ornamented'], rhythm=sol['rhythm'])
         except Exception as e:
             bot.send_message(uid, f"❌ Ошибка: {html.escape(str(e))}")
-
 @bot.message_handler(content_types=['text'])
 def message_handler(message):
     uid = message.from_user.id
@@ -267,8 +283,9 @@ def message_handler(message):
             use_lvl = level if level is not None else (prev['level'] if prev else 3)
             use_mod = prev['auto_mod'] if prev else True
             use_nct = prev['auto_nct'] if prev else True
+            use_rhythm = prev['rhythm'] if prev else 'smooth'
             tl = spelling.parse_timeline(notes_str, key_info)
-            _send_solution(uid, tl, key_info, task, use_lvl, auto_mod=use_mod, auto_nct=use_nct)
+            _send_solution(uid, tl, key_info, task, use_lvl, auto_mod=use_mod, auto_nct=use_nct, rhythm=use_rhythm)
             user_states.pop(uid, None)
             return
 
@@ -281,7 +298,7 @@ def message_handler(message):
                 try:
                     tl = spelling.parse_timeline(text, prev['key_info'])
                     _send_solution(uid, tl, prev['key_info'], prev['task'], prev['level'],
-                                   auto_mod=prev['auto_mod'], auto_nct=prev['auto_nct'])
+                                   auto_mod=prev['auto_mod'], auto_nct=prev['auto_nct'], rhythm=prev['rhythm'])
                     return
                 except Exception:
                     pass

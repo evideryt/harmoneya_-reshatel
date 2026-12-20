@@ -31,8 +31,8 @@ def _item_dur_eighths(item, is_last):
     return 1.0 if item.get('is_passing') else 2.0
 
 def _is_tied_from_prev(prev_item, curr_item, vname):
-    """Определяет, должен ли голос тянуться лигой без повторного удара (на НАЗ, орнаментах и задержаниях)."""
-    if prev_item is None or int(curr_item[vname]) != int(prev_item[vname]):
+    """Определяет, должен ли голос тянуться лигой без повторного удара (НАЗ, орнаменты, задержания и выдержанные голоса внутри такта)."""
+    if prev_item is None or curr_item is None or int(curr_item[vname]) != int(prev_item[vname]):
         return False
     c_nct = curr_item.get('nct_type')
     p_nct = prev_item.get('nct_type')
@@ -40,6 +40,21 @@ def _is_tied_from_prev(prev_item, curr_item, vname):
         return True
     if p_nct == 'suspension':
         return True
+    same_bar_harmony = (
+        not curr_item.get('is_bar_start')
+        and prev_item.get('bar_idx') == curr_item.get('bar_idx')
+        and prev_item.get('key_root') == curr_item.get('key_root')
+        and prev_item.get('key_mode') == curr_item.get('key_mode')
+        and prev_item.get('group') == curr_item.get('group')
+    )
+    if same_bar_harmony:
+        # После вспомогательного/проходящего выдержанные голоса тянутся без повторного удара
+        if p_nct in ('passing', 'neighbor', 'explicit'):
+            return True
+        # На перемещении того же аккорда внутри такта неподвижный бас/средние голоса тянутся, но мелодия при повторе не склеивается
+        if prev_item.get('chord_name') == curr_item.get('chord_name') and curr_item.get('pitches') != prev_item.get('pitches'):
+            if vname != 'S' or int(curr_item['B']) != int(prev_item['B']):
+                return True
     return False
 
 def build_midi_bytes(result_path, bpm=80):
